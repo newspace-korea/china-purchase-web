@@ -27,7 +27,7 @@ st.markdown(
     """
     <style>
     .stApp { background-color: #f8fafc; color: #0f172a; }
-    .block-container { padding-top: 1.5rem; padding-bottom: 2.5rem; max-width: 1380px; }
+    .block-container { padding-top: 3.75rem; padding-bottom: 2.5rem; max-width: 1380px; }
     .kpi-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
