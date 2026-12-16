@@ -138,6 +138,8 @@ with tab1:
     # 수정 모드 상태 초기화
     edit_idx = st.session_state.get("edit_row_idx", None)
     edit_row = df.iloc[edit_idx] if (edit_idx is not None and 0 <= edit_idx < len(df)) else None
+    form_ver = st.session_state.get("form_ver", 0)
+    k_sfx = f"{'edit_' + str(edit_idx) if edit_row is not None else 'new'}_{form_ver}"
 
     with left_col:
         mode_label = f"✏️ 매입 내역 수정 (#{edit_idx + 1})" if edit_row is not None else "➕ 신규 매입 등록"
@@ -146,6 +148,7 @@ with tab1:
         if edit_row is not None:
             if st.button("↩️ 수정 취소 (신규 등록으로 전환)", use_container_width=True):
                 st.session_state["edit_row_idx"] = None
+                st.session_state["form_ver"] = form_ver + 1
                 st.session_state.pop("ai_fta_rate", None)
                 st.session_state.pop("ai_fta_text", None)
                 st.rerun()
@@ -157,31 +160,31 @@ with tab1:
             except Exception:
                 pass
 
-        in_date = st.date_input("매입 날짜", value=default_date, key="f_date")
-        in_name = st.text_input("상품명 *", value=str(edit_row["상품명"]) if edit_row is not None else "", key="f_name")
+        in_date = st.date_input("매입 날짜", value=default_date, key=f"f_date_{k_sfx}")
+        in_name = st.text_input("상품명 *", value=str(edit_row["상품명"]) if edit_row is not None else "", key=f"f_name_{k_sfx}")
 
         c1, c2 = st.columns(2)
         with c1:
-            in_color = st.text_input("색상/옵션", value=str(edit_row["색상"]) if edit_row is not None else "", key="f_color")
+            in_color = st.text_input("색상/옵션", value=str(edit_row["색상"]) if edit_row is not None else "", key=f"f_color_{k_sfx}")
         with c2:
             default_fta = float(
                 st.session_state.get("ai_fta_rate", edit_row["FTA관세율"] if edit_row is not None else 0.0)
             )
-            in_fta = st.number_input("FTA 관세율 (%)", min_value=0.0, max_value=100.0, step=0.5, value=default_fta, key="f_fta")
+            in_fta = st.number_input("FTA 관세율 (%)", min_value=0.0, max_value=100.0, step=0.5, value=default_fta, key=f"f_fta_{k_sfx}")
 
         c3, c4 = st.columns(2)
         with c3:
-            in_qty = st.number_input("수량 (개)", min_value=0, step=10, value=int(edit_row["수량"]) if edit_row is not None else 0, key="f_qty")
+            in_qty = st.number_input("수량 (개)", min_value=0, step=10, value=int(edit_row["수량"]) if edit_row is not None else 0, key=f"f_qty_{k_sfx}")
         with c4:
-            in_price = st.number_input("매입단가 (CNY)", min_value=0.0, step=0.1, format="%.2f", value=float(edit_row["매입단가(CNY)"]) if edit_row is not None else 0.0, key="f_price")
+            in_price = st.number_input("매입단가 (CNY)", min_value=0.0, step=0.1, format="%.2f", value=float(edit_row["매입단가(CNY)"]) if edit_row is not None else 0.0, key=f"f_price_{k_sfx}")
 
         c5, c6, c7 = st.columns(3)
         with c5:
-            in_domestic = st.number_input("내륙운송비", min_value=0.0, step=1.0, format="%.2f", value=float(edit_row["내륙운송비(CNY)"]) if edit_row is not None else 0.0, key="f_dom")
+            in_domestic = st.number_input("내륙운송비", min_value=0.0, step=1.0, format="%.2f", value=float(edit_row["내륙운송비(CNY)"]) if edit_row is not None else 0.0, key=f"f_dom_{k_sfx}")
         with c6:
-            in_work = st.number_input("작업비", min_value=0.0, step=1.0, format="%.2f", value=float(edit_row["작업비(CNY)"]) if edit_row is not None else 0.0, key="f_work")
+            in_work = st.number_input("작업비", min_value=0.0, step=1.0, format="%.2f", value=float(edit_row["작업비(CNY)"]) if edit_row is not None else 0.0, key=f"f_work_{k_sfx}")
         with c7:
-            in_agent_rate = st.number_input("수수료율 (%)", min_value=0.0, max_value=100.0, step=0.5, format="%.1f", value=float(edit_row["에이전트수수료율(%)"]) if edit_row is not None else 10.0, key="f_rate")
+            in_agent_rate = st.number_input("수수료율 (%)", min_value=0.0, max_value=100.0, step=0.5, format="%.1f", value=float(edit_row["에이전트수수료율(%)"]) if edit_row is not None else 10.0, key=f"f_rate_{k_sfx}")
 
         # 실시간 합계 계산 미리보기
         purchase_total = float(in_price) * int(in_qty)
@@ -195,7 +198,7 @@ with tab1:
         )
 
         # 제품 사진 업로드 & 기존 사진 미리보기 & Gemini AI FTA 분석
-        uploaded_img = st.file_uploader("제품 사진 업로드 (선택 · 자동 압축 저장)", type=["jpg", "jpeg", "png", "webp"], key="f_img")
+        uploaded_img = st.file_uploader("제품 사진 업로드 (선택 · 자동 압축 저장)", type=["jpg", "jpeg", "png", "webp"], key=f"f_img_{k_sfx}")
         existing_img_ref = str(edit_row["이미지경로"]) if edit_row is not None else ""
 
         preview_bytes = None
@@ -218,6 +221,7 @@ with tab1:
                             try:
                                 rate, explanation = analyze_fta_rate(preview_bytes, api_key)
                                 st.session_state["ai_fta_rate"] = rate
+                                st.session_state[f"f_fta_{k_sfx}"] = float(rate)
                                 st.session_state["ai_fta_text"] = explanation
                                 st.rerun()
                             except Exception as e:
@@ -227,7 +231,7 @@ with tab1:
             with st.expander("✨ AI 관세율 분석 결과", expanded=True):
                 st.write(st.session_state["ai_fta_text"])
 
-        in_memo = st.text_area("기타사항 (메모)", value=str(edit_row["기타사항"]) if edit_row is not None else "", height=75, key="f_memo")
+        in_memo = st.text_area("기타사항 (메모)", value=str(edit_row["기타사항"]) if edit_row is not None else "", height=75, key=f"f_memo_{k_sfx}")
 
         btn_save_label = "💾 수정 내용 저장" if edit_row is not None else "💾 신규 매입 저장"
         if st.button(btn_save_label, type="primary", use_container_width=True):
@@ -264,6 +268,7 @@ with tab1:
 
                     save_ledger_df(updated_df)
                     st.session_state["edit_row_idx"] = None
+                    st.session_state["form_ver"] = form_ver + 1
                     st.session_state.pop("ai_fta_rate", None)
                     st.session_state.pop("ai_fta_text", None)
                     refresh_data()
@@ -385,12 +390,16 @@ with tab1:
                 with act1:
                     if st.button("✏️ 이 내역 불러와 수정하기", use_container_width=True):
                         st.session_state["edit_row_idx"] = orig_idx
+                        st.session_state["form_ver"] = st.session_state.get("form_ver", 0) + 1
+                        st.session_state.pop("ai_fta_rate", None)
+                        st.session_state.pop("ai_fta_text", None)
                         st.rerun()
                 with act2:
                     if st.button("🗑️ 이 내역 삭제하기", use_container_width=True):
                         new_df = df.drop(index=orig_idx).reset_index(drop=True)
                         save_ledger_df(new_df)
                         st.session_state["edit_row_idx"] = None
+                        st.session_state["form_ver"] = st.session_state.get("form_ver", 0) + 1
                         refresh_data()
                         st.success("삭제되었습니다.")
                         st.rerun()
